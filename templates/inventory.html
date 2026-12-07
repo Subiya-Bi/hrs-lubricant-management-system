@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Inventory{% endblock %}
+{% block heading %}Inventory{% endblock %}
+{% block subheading %}{{ products|length }} lubricant products{% endblock %}
+
+{% block content %}
+{% if low_stock_count %}
+<div class="alert alert-warning d-flex align-items-center shadow-sm" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+    <div><strong>{{ low_stock_count }} product(s)</strong> are at or below their low-stock alert level. Reorder soon.</div>
+</div>
+{% endif %}
+
+<div class="panel">
+    <div class="panel-head flex-wrap gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            <div class="input-group search-box">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="search" class="form-control table-search" data-target="#productsTable" placeholder="Search products..." aria-label="Search products">
+            </div>
+            <select class="form-select w-auto table-filter" data-target="#productsTable" data-attr="category" aria-label="Filter by category">
+                <option value="">All categories</option>
+                {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+            </select>
+            <select class="form-select w-auto table-filter" data-target="#productsTable" data-attr="stock" aria-label="Filter by stock">
+                <option value="">All stock levels</option>
+                <option value="low">Low stock only</option>
+                <option value="ok">In stock only</option>
+            </select>
+        </div>
+        <a href="{{ url_for('add_product') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Product</a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="productsTable">
+            <thead>
+                <tr><th>Product</th><th>Brand</th><th>Category</th><th class="text-end">Stock</th>
+                    <th>Smart restock</th><th class="text-end">Purchase</th><th class="text-end">Selling</th><th>Supplier</th><th class="text-end">Actions</th></tr>
+            </thead>
+            <tbody>
+            {% for p in products %}
+                {% set low = p.quantity <= p.low_stock_threshold %}
+                <tr data-category="{{ p.category }}" data-stock="{{ 'low' if low else 'ok' }}">
+                    <td class="fw-semibold">{{ p.product_name }}</td>
+                    <td>{{ p.brand }}</td>
+                    <td><span class="chip">{{ p.category }}</span></td>
+                    <td class="text-end">
+                        {% if p.quantity == 0 %}<span class="badge text-bg-danger">Out of stock</span>
+                        {% elif low %}<span class="badge text-bg-warning">{{ p.quantity }} &middot; Low</span>
+                        {% else %}<span class="badge text-bg-success">{{ p.quantity }}</span>{% endif %}
+                    </td>
+                    <td class="small">
+                        {% set pl = p.plan %}
+                        {% if pl %}
+                            {% if pl.status == 'Out of stock' %}<span class="restock-status rs-out">Order {{ pl.reorder_qty }}</span>
+                            {% elif pl.status == 'Reorder now' %}<span class="restock-status rs-now">Order {{ pl.reorder_qty }} now</span>
+                            {% elif pl.status == 'Reorder soon' %}<span class="restock-status rs-soon">Order {{ pl.reorder_qty }} soon</span>
+                            {% elif pl.status == 'No recent sales' %}<span class="text-muted">No sales in 30 days</span>
+                            {% else %}<span class="restock-status rs-ok">OK</span>{% endif %}
+                            {% if pl.days_left is not none and pl.quantity > 0 %}<div class="text-muted mt-1">~{{ pl.days_left }} days left</div>{% endif %}
+                        {% endif %}
+                    </td>
+                    <td class="text-end">{{ p.purchase_price|inr }}</td>
+                    <td class="text-end">{{ p.selling_price|inr }}</td>
+                    <td>{{ p.supplier_name or '-' }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('edit_product', product_id=p.product_id) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+                        <form method="post" action="{{ url_for('delete_product', product_id=p.product_id) }}" class="d-inline" data-confirm="Delete '{{ p.product_name }}' from inventory?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash3"></i></button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+                <tr class="no-results {{ '' if not products else 'd-none' }}"><td colspan="9" class="text-center text-muted py-4">No products found.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}New Sale{% endblock %}
+{% block heading %}New Sale{% endblock %}
+{% block subheading %}Create a bill - stock is reduced automatically when you save{% endblock %}
+
+{% block content %}
+{% if not products %}
+    <div class="alert alert-warning"><i class="bi bi-exclamation-triangle-fill me-2"></i>No products are in stock. <a href="{{ url_for('add_product') }}" class="alert-link">Add stock</a> before creating a sale.</div>
+{% endif %}
+
+<form method="post" action="{{ url_for('new_sale') }}" id="saleForm" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+        <div class="col-xl-8">
+            <div class="panel mb-3">
+                <div class="panel-head"><h2><i class="bi bi-person me-2"></i>Customer</h2></div>
+                <select class="form-select" name="customer_id" id="customer_id" aria-label="Customer">
+                    <option value="">Walk-in Customer (no record)</option>
+                    {% for c in customers %}<option value="{{ c.customer_id }}">{{ c.customer_name }} - {{ c.phone }}</option>{% endfor %}
+                </select>
+                <div class="form-text">Customer not listed? <a href="{{ url_for('customers') }}">Add them on the Customers page</a> first.</div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h2><i class="bi bi-cart3 me-2"></i>Products</h2>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="addRow"><i class="bi bi-plus-lg me-1"></i>Add product</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0" id="saleItems">
+                        <thead><tr><th style="min-width:340px">Product</th><th style="width:110px">In stock</th><th style="width:120px">Quantity</th>
+                            <th class="text-end" style="width:130px">Unit price</th><th class="text-end" style="width:140px">Subtotal</th><th style="width:50px"></th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="text-danger small mt-2 d-none" id="saleError"></div>
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="panel sticky-xl-top" style="top: 88px">
+                <div class="panel-head"><h2><i class="bi bi-calculator me-2"></i>Bill summary</h2></div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label for="discount_percent" class="form-label">Discount %</label>
+                        <input type="number" class="form-control" id="discount_percent" name="discount_percent" value="0" min="0" max="100" step="0.01">
+                    </div>
+                    <div class="col-6">
+                        <label for="gst_percent" class="form-label">GST %</label>
+                        <input type="number" class="form-control" id="gst_percent" name="gst_percent" value="{{ default_gst }}" min="0" max="100" step="0.01">
+                    </div>
+                </div>
+                <dl class="bill-lines">
+                    <div><dt>Subtotal</dt><dd id="sumSubtotal">&#8377;0.00</dd></div>
+                    <div><dt>Discount</dt><dd id="sumDiscount">- &#8377;0.00</dd></div>
+                    <div><dt>GST</dt><dd id="sumGst">&#8377;0.00</dd></div>
+                    <div class="grand"><dt>Total</dt><dd id="sumTotal">&#8377;0.00</dd></div>
+                </dl>
+                <hr>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label for="amount_paid" class="form-label">Amount paid now (&#8377;)</label>
+                        <input type="number" class="form-control" id="amount_paid" name="amount_paid" value="0" min="0" step="0.01">
+                    </div>
+                    <div class="col-6">
+                        <label for="payment_method" class="form-label">Payment method</label>
+                        <select class="form-select" id="payment_method" name="payment_method">
+                            {% for m in payment_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <button type="button" class="btn btn-link btn-sm p-0" id="payFull">Customer is paying the full amount</button>
+                    </div>
+                    <div class="col-12">
+                        <label for="reference_no" class="form-label">Reference no. <span class="text-muted">(UPI / bank, optional)</span></label>
+                        <input type="text" class="form-control" id="reference_no" name="reference_no" maxlength="60">
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between mt-3 small">
+                    <span class="text-muted">Balance after this payment</span><strong id="sumBalance">&#8377;0.00</strong>
+                </div>
+                {% set promised_value = '' %}{% set promise_note_value = '' %}
+                <div class="promise-box mt-3 d-none" id="promiseBox">
+                    <div class="small fw-semibold mb-2" style="color:#164E4A"><i class="bi bi-calendar-event me-1"></i>Balance left: when will the customer pay?</div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label for="promised_date" class="form-label">Promised date <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" id="promised_date" name="promised_date" min="{{ today.isoformat() }}" value="{{ promised_value }}">
+                        </div>
+                        <div class="col-6">
+                            <label for="promise_note" class="form-label">Note</label>
+                            <input type="text" class="form-control" id="promise_note" name="promise_note" maxlength="255" placeholder="After salary" value="{{ promise_note_value }}">
+                        </div>
+                    </div>
+                    <div class="form-text">It will appear under "Payments due" 2 days before this date, with a WhatsApp reminder button.</div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 mt-3 py-2" {{ 'disabled' if not products }}><i class="bi bi-check2-circle me-1"></i>Save Sale &amp; Generate Invoice</button>
+                <a href="{{ url_for('sales') }}" class="btn btn-light w-100 mt-2">Cancel</a>
+            </div>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block page_data %}
+{# product list handed to script.js so it can show prices and stock #}
+<script>window.HRS_PRODUCTS = {{ products|tojson }};</script>
+{% endblock %}

@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block subheading %}Here is how the shop is doing{% endblock %}
+
+{% block content %}
+{# ---------- Today at the counter ---------- #}
+<section class="hero">
+    <div class="hero-grid">
+        <div>
+            <div class="hero-greeting">Today's takings, {{ today.strftime('%d %B') }}</div>
+            <div class="hero-amount">{{ stats.today_revenue|inr }}</div>
+            <div class="hero-caption">
+                {{ stats.today_bills }} bill{{ '' if stats.today_bills == 1 else 's' }} today
+                {% if stats.total_pending > 0 %} &nbsp;|&nbsp; <strong>{{ stats.total_pending|inr }}</strong> still to collect{% endif %}
+            </div>
+        </div>
+        <div class="hero-actions">
+            <a class="hero-action primary" href="{{ url_for('new_sale') }}"><i class="bi bi-receipt"></i>New sale</a>
+            <a class="hero-action" href="{{ url_for('new_service') }}"><i class="bi bi-wrench-adjustable"></i>New service</a>
+            <a class="hero-action" href="{{ url_for('payments') }}"><i class="bi bi-cash-coin"></i>Record payment</a>
+        </div>
+    </div>
+</section>
+
+{# ---------- Totals ---------- #}
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3"><a class="stat-card" href="{{ url_for('reports') }}">
+        <span class="stat-icon bg-green"><i class="bi bi-graph-up-arrow"></i></span>
+        <div><div class="stat-label">Total revenue</div><div class="stat-value">{{ stats.total_revenue|inr }}</div></div></a></div>
+    <div class="col-6 col-xl-3"><a class="stat-card" href="{{ url_for('sales') }}">
+        <span class="stat-icon bg-blue"><i class="bi bi-receipt"></i></span>
+        <div><div class="stat-label">Sales ({{ stats.total_sales }} bills)</div><div class="stat-value">{{ stats.sales_revenue|inr }}</div></div></a></div>
+    <div class="col-6 col-xl-3"><a class="stat-card" href="{{ url_for('services') }}">
+        <span class="stat-icon bg-navy"><i class="bi bi-wrench-adjustable"></i></span>
+        <div><div class="stat-label">Services ({{ stats.total_services }} jobs)</div><div class="stat-value">{{ stats.service_revenue|inr }}</div></div></a></div>
+    <div class="col-6 col-xl-3"><a class="stat-card" href="{{ url_for('payments') }}">
+        <span class="stat-icon bg-amber"><i class="bi bi-hourglass-split"></i></span>
+        <div><div class="stat-label">To collect</div><div class="stat-value">{{ stats.total_pending|inr }}</div></div></a></div>
+    <div class="col-12 col-sm-4"><a class="stat-card" href="{{ url_for('inventory') }}">
+        <span class="stat-icon bg-slate"><i class="bi bi-box-seam"></i></span>
+        <div><div class="stat-label">Products</div><div class="stat-value">{{ stats.total_products }}</div></div></a></div>
+    <div class="col-12 col-sm-4"><a class="stat-card" href="{{ url_for('customers') }}">
+        <span class="stat-icon bg-teal"><i class="bi bi-people"></i></span>
+        <div><div class="stat-label">Customers</div><div class="stat-value">{{ stats.total_customers }}</div></div></a></div>
+    <div class="col-12 col-sm-4"><a class="stat-card" href="{{ url_for('suppliers') }}">
+        <span class="stat-icon bg-indigo"><i class="bi bi-truck"></i></span>
+        <div><div class="stat-label">Suppliers</div><div class="stat-value">{{ stats.total_suppliers }}</div></div></a></div>
+</div>
+
+{# ---------- Ask HRS + payments due ---------- #}
+<div class="row g-3 mb-3">
+    <div class="col-lg-7">
+        <div class="ask-panel">
+            <div class="ask-head">
+                <span class="ask-badge"><i class="bi bi-stars"></i></span>
+                <div>
+                    <div class="ask-title">Ask HRS</div>
+                    <div class="small text-muted">{% if ai_name %}AI chatbot on ({{ ai_name }}): ask anything{% else %}Ask about your shop in plain words &middot; <a href="{{ url_for('ai_settings_page') }}">turn on full AI</a>{% endif %}</div>
+                </div>
+            </div>
+            <div class="ask-log" id="askLog" aria-live="polite">
+                <div class="ask-msg ai">Hello! Ask me things like "How much did I sell today?" or "Who owes me money?"</div>
+            </div>
+            <div class="ask-chips">
+                {% for e in examples %}<button type="button" class="ask-chip">{{ e }}</button>{% endfor %}
+            </div>
+            <form class="ask-form d-flex gap-2" id="askForm" data-url="{{ url_for('ask_hrs') }}" autocomplete="off">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label for="askInput" class="visually-hidden">Your question</label>
+                <input type="text" class="form-control" id="askInput" name="question" maxlength="400" placeholder="Type a question, e.g. profit this month">
+                <button class="btn btn-primary" type="submit"><i class="bi bi-send"></i></button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i class="bi bi-calendar-check me-2"></i>Payments due</h2>
+                <a href="{{ url_for('payments') }}" class="small">All dues</a></div>
+            {% if dues_soon %}
+                <ul class="list-clean">
+                {% for b in dues_soon %}
+                    <li>
+                        <div>
+                            <div class="fw-semibold">{{ b.customer }}</div>
+                            <div class="small text-muted">{{ b.number }} &middot; {{ b.balance|inr }}</div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            {% if b.days_left < 0 %}<span class="due-badge due-over">{{ -b.days_left }}d late</span>
+                            {% elif b.days_left == 0 %}<span class="due-badge due-today">Today</span>
+                            {% else %}<span class="due-badge due-soon">In {{ b.days_left }}d</span>{% endif %}
+                            <form method="post" action="{{ url_for('whatsapp_payment_reminder') }}" target="_blank" class="d-inline" data-reload-after>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="bill" value="{{ b.kind }}:{{ b.id }}">
+                                <button class="btn btn-sm btn-light" type="submit" title="Send a WhatsApp reminder" {{ 'disabled' if not b.phone }}><i class="bi bi-whatsapp" style="color:#16a34a"></i></button>
+                            </form>
+                        </div>
+                    </li>
+                {% endfor %}
+                </ul>
+            {% else %}
+                <div class="empty"><i class="bi bi-check2-circle"></i>No promised payments due in the next 2 days.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    {# ---------- Chart ---------- #}
+    <div class="col-lg-8">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i class="bi bi-bar-chart-line me-2"></i>Last 7 days</h2>
+                <span class="small text-muted d-none d-sm-inline">Sales and service income per day</span></div>
+            <div class="chart-box"><canvas id="dashboardChart"></canvas></div>
+        </div>
+    </div>
+
+    {# ---------- Services due ---------- #}
+    <div class="col-lg-4">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i class="bi bi-bell me-2"></i>Services due</h2>
+                <a href="{{ url_for('services') }}" class="small">All services</a></div>
+            {% if due %}
+                <ul class="list-clean">
+                {% for d in due %}
+                    <li>
+                        <div>
+                            <div class="fw-semibold">{{ d.vehicle_number }}</div>
+                            <div class="small text-muted">{{ d.customer_name }} &middot; <a href="tel:{{ d.contact_number }}">{{ d.contact_number }}</a></div>
+                        </div>
+                        {% if d.days_left < 0 %}<span class="due-badge due-over">{{ -d.days_left }} day{{ '' if d.days_left == -1 else 's' }} late</span>
+                        {% elif d.days_left == 0 %}<span class="due-badge due-today">Today</span>
+                        {% else %}<span class="due-badge due-soon">In {{ d.days_left }} day{{ '' if d.days_left == 1 else 's' }}</span>{% endif %}
+                    </li>
+                {% endfor %}
+                </ul>
+            {% else %}
+                <div class="empty"><i class="bi bi-calendar-check"></i>No vehicle is due in the next 7 days.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    {# ---------- Recent bills ---------- #}
+    <div class="col-lg-8">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i class="bi bi-clock-history me-2"></i>Recent bills</h2>
+                <a href="{{ url_for('sales') }}" class="small">All sales</a></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Bill</th><th>Customer</th><th>Date</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+                    <tbody>
+                    {% for r in recent %}
+                        <tr>
+                            <td><a class="fw-semibold text-decoration-none" href="{{ url_for('sale_detail', sale_id=r.id) if r.kind == 'Sale' else url_for('service_detail', service_id=r.id) }}">{{ r.number }}</a>
+                                <span class="chip {{ 'chip-amber' if r.kind == 'Service' }} ms-1">{{ r.kind }}</span></td>
+                            <td>{{ r.customer_name }}</td>
+                            <td class="text-nowrap">{{ r.when_at|dmy }}</td>
+                            <td class="text-end">{{ r.amount|inr }}</td>
+                            <td><span class="status status-{{ r.payment_status|lower }}">{{ r.payment_status }}</span></td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">No bills yet. Start with a new sale.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {# ---------- Smart restock ---------- #}
+    <div class="col-lg-4">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i class="bi bi-lightning-charge me-2"></i>Smart restock</h2>
+                <a href="{{ url_for('inventory') }}" class="small">Inventory</a></div>
+            {% if restock %}
+                <ul class="list-clean">
+                {% for p in restock %}
+                    <li>
+                        <div>
+                            <div class="fw-semibold">{{ product_label(p) }}</div>
+                            <div class="small text-muted">
+                                {% if p.quantity == 0 %}Out of stock{% elif p.days_left is not none %}{{ p.quantity }} left, ~{{ p.days_left }} day{{ '' if p.days_left == 1 else 's' }} at current speed{% else %}{{ p.quantity }} left{% endif %}
+                            </div>
+                        </div>
+                        <span class="restock-status {{ 'rs-out' if p.status == 'Out of stock' else ('rs-now' if p.status == 'Reorder now' else 'rs-soon') }}" title="{{ p.status }}">Order {{ p.reorder_qty }}</span>
+                    </li>
+                {% endfor %}
+                </ul>
+                <div class="small text-muted mt-2">Based on the last 30 days of sales and services.</div>
+            {% else %}
+                <div class="empty"><i class="bi bi-check2-circle"></i>Every product has at least two weeks of stock.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_data %}
+<script>window.HRS_CHARTS = { dashboard: {{ chart|tojson }} };</script>
+{% endblock %}

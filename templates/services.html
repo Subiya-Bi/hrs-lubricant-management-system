@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Service & Repair{% endblock %}
+{% block heading %}Service &amp; Repair{% endblock %}
+{% block subheading %}Vehicle service jobs, their bills and reminders{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-navy"><i class="bi bi-wrench-adjustable"></i></span>
+        <div><div class="stat-label">Jobs this month</div><div class="stat-value">{{ totals.jobs_month }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-green"><i class="bi bi-currency-rupee"></i></span>
+        <div><div class="stat-label">Total billed</div><div class="stat-value">{{ totals.billed|inr }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-amber"><i class="bi bi-hourglass-split"></i></span>
+        <div><div class="stat-label">To collect</div><div class="stat-value">{{ totals.due|inr }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-red"><i class="bi bi-bell"></i></span>
+        <div><div class="stat-label">Due in 7 days</div><div class="stat-value">{{ due|length }}</div></div></div></div>
+</div>
+
+{% if due %}
+<div class="panel mb-3">
+    <div class="panel-head"><h2><i class="bi bi-bell me-2"></i>Vehicles due for service</h2>
+        <span class="small text-muted">Call these customers to book their next visit</span></div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Vehicle</th><th>Customer</th><th>Last service</th><th>Due date</th><th></th></tr></thead>
+            <tbody>
+            {% for d in due %}
+                <tr>
+                    <td><div class="fw-semibold">{{ d.vehicle_number }}</div><div class="small text-muted">{{ d.vehicle_model }}</div></td>
+                    <td>{{ d.customer_name }}<div class="small"><a href="tel:{{ d.contact_number }}">{{ d.contact_number }}</a></div></td>
+                    <td><a href="{{ url_for('service_detail', service_id=d.service_id) }}" class="text-decoration-none">{{ d.service_number }}</a><div class="small text-muted">{{ d.service_type }}</div></td>
+                    <td class="text-nowrap">{{ d.next_service_date|dmy }}</td>
+                    <td class="text-end">
+                        {% if d.days_left < 0 %}<span class="due-badge due-over">{{ -d.days_left }} day{{ '' if d.days_left == -1 else 's' }} late</span>
+                        {% elif d.days_left == 0 %}<span class="due-badge due-today">Today</span>
+                        {% else %}<span class="due-badge due-soon">In {{ d.days_left }} day{{ '' if d.days_left == 1 else 's' }}</span>{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="panel">
+    <div class="panel-head flex-wrap gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            <div class="input-group search-box">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="search" class="form-control table-search" data-target="#servicesTable" placeholder="Search vehicle, customer, bill no..." aria-label="Search service records">
+            </div>
+            <select class="form-select w-auto table-filter" data-target="#servicesTable" data-attr="type" aria-label="Filter by service type">
+                <option value="">All service types</option>
+                {% for t in service_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+            </select>
+            <select class="form-select w-auto table-filter" data-target="#servicesTable" data-attr="status" aria-label="Filter by payment status">
+                <option value="">All statuses</option>
+                <option value="Paid">Paid</option><option value="Partial">Partial</option><option value="Pending">Pending</option>
+            </select>
+        </div>
+        <a href="{{ url_for('new_service') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>New service</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="servicesTable">
+            <thead><tr><th>Bill no.</th><th>Date</th><th>Vehicle</th><th>Customer</th><th>Service</th>
+                <th class="text-end">Total</th><th class="text-end">Paid</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+            {% for r in services %}
+                <tr data-type="{{ r.service_type }}" data-status="{{ r.payment_status }}">
+                    <td><a href="{{ url_for('service_detail', service_id=r.service_id) }}" class="fw-semibold text-decoration-none text-nowrap">{{ r.service_number }}</a></td>
+                    <td class="text-nowrap">{{ r.service_date|dmy }}</td>
+                    <td><div class="fw-semibold text-nowrap">{{ r.vehicle_number }}</div><div class="small text-muted">{{ r.vehicle_model }}</div></td>
+                    <td><div>{{ r.customer_name }}</div><div class="small text-muted">{{ r.contact_number }}</div></td>
+                    <td><span class="chip">{{ r.service_type }}</span></td>
+                    <td class="text-end">{{ r.total_cost|inr }}</td>
+                    <td class="text-end">{{ r.amount_paid|inr }}</td>
+                    <td><span class="status status-{{ r.payment_status|lower }}">{{ r.payment_status }}</span></td>
+                    <td class="text-end text-nowrap">
+                        {% if r.amount_paid < r.total_cost %}
+                            <a href="{{ url_for('payments', service_id=r.service_id) }}" class="btn btn-sm btn-success" title="Record payment (due {{ (r.total_cost - r.amount_paid)|inr }})"><i class="bi bi-cash-coin"></i></a>
+                        {% endif %}
+                        <a href="{{ url_for('download_service_bill', service_id=r.service_id) }}" class="btn btn-sm btn-outline-primary" title="Download service bill (PDF)"><i class="bi bi-file-earmark-pdf"></i></a>
+                        <a href="{{ url_for('service_history', vehicle=r.vehicle_number) }}" class="btn btn-sm btn-light" title="All {{ r.visits }} visit(s) of this vehicle"><i class="bi bi-clock-history"></i> {{ r.visits }}</a>
+                        <a href="{{ url_for('edit_service', service_id=r.service_id) }}" class="btn btn-sm btn-light" title="Edit"><i class="bi bi-pencil"></i></a>
+                        <form method="post" action="{{ url_for('delete_service', service_id=r.service_id) }}" class="d-inline" data-confirm="Delete service {{ r.service_number }} for {{ r.vehicle_number }}? Its products go back into stock and its payments are removed.">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash3"></i></button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+                <tr class="no-results {{ '' if not services else 'd-none' }}"><td colspan="9" class="text-center text-muted py-4">No service jobs found. Add one with New service.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

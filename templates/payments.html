@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Payments{% endblock %}
+{% block heading %}Payments{% endblock %}
+{% block subheading %}Track paid and pending amounts{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-green"><i class="bi bi-wallet2"></i></span>
+        <div><div class="stat-label">Total received</div><div class="stat-value">{{ totals.received|inr }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-amber"><i class="bi bi-hourglass-split"></i></span>
+        <div><div class="stat-label">Total pending</div><div class="stat-value">{{ totals.pending|inr }}</div></div></div></div>
+    <div class="col-12 col-xl-6"><div class="stat-card">
+        <span class="stat-icon bg-blue"><i class="bi bi-pie-chart"></i></span>
+        <div class="d-flex flex-wrap gap-4">
+            {% for m in payment_methods %}
+                <div><div class="stat-label">{{ m }}</div><div class="fw-bold">{{ by_method[m]|inr }}</div></div>
+            {% endfor %}
+        </div></div></div>
+</div>
+
+<div class="row g-3">
+    {# ---------- Record a payment ---------- #}
+    <div class="col-xl-4">
+        <div class="panel">
+            <div class="panel-head"><h2><i class="bi bi-plus-circle me-2"></i>Record payment</h2></div>
+            {% if pending %}
+            <form method="post" action="{{ url_for('add_payment') }}" class="needs-validation" novalidate id="paymentForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label for="bill" class="form-label">Invoice or service with pending amount <span class="text-danger">*</span></label>
+                    <select class="form-select" id="bill" name="bill" required>
+                        <option value="">-- Select invoice or service --</option>
+                        {% for b in pending %}
+                            <option value="{{ b.key }}" data-balance="{{ b.balance }}" {{ 'selected' if selected == b.key }}>{{ b.kind }} {{ b.label }} - {{ b.customer_name }} (due {{ b.balance|inr }})</option>
+                        {% endfor %}
+                    </select>
+                    <div class="invalid-feedback">Select an invoice or service.</div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label for="amount" class="form-label">Amount (&#8377;) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="amount" name="amount" min="0.01" step="0.01" required>
+                        <div class="invalid-feedback">Enter an amount up to the balance due.</div>
+                    </div>
+                    <div class="col-6">
+                        <label for="p_method" class="form-label">Method <span class="text-danger">*</span></label>
+                        <select class="form-select" id="p_method" name="payment_method" required>
+                            {% for m in payment_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-3 d-none" id="paymentPromise">
+                    <label for="p_promise" class="form-label">New promised date for the rest <span class="text-muted">(optional)</span></label>
+                    <input type="date" class="form-control" id="p_promise" name="promised_date" min="{{ today.isoformat() }}">
+                    <div class="form-text">Only needed if a balance will still be left.</div>
+                </div>
+                <div class="mb-3">
+                    <label for="p_ref" class="form-label">Reference no. <span class="text-muted">(optional)</span></label>
+                    <input type="text" class="form-control" id="p_ref" name="reference_no" maxlength="60" placeholder="UPI / NEFT reference">
+                </div>
+                <div class="mb-3">
+                    <label for="p_notes" class="form-label">Notes <span class="text-muted">(optional)</span></label>
+                    <input type="text" class="form-control" id="p_notes" name="notes" maxlength="255">
+                </div>
+                <button type="submit" class="btn btn-primary w-100"><i class="bi bi-check-lg me-1"></i>Save Payment</button>
+            </form>
+            {% else %}
+                <div class="empty"><i class="bi bi-check2-circle"></i>No pending amounts. Every invoice and service is fully paid.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-xl-8">
+        {# ---------- Pending invoices ---------- #}
+        <div class="panel mb-3">
+            <div class="panel-head"><h2><i class="bi bi-hourglass-split me-2"></i>Pending invoices and services</h2><span class="small text-muted">Most urgent promised date first</span></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Bill and customer</th><th class="text-end">Balance</th><th>Promised date</th><th>Reminders</th><th class="text-end">Actions</th></tr></thead>
+                    <tbody>
+                    {% for b in pending %}
+                        <tr>
+                            <td><a href="{{ b.link }}" class="fw-semibold text-decoration-none text-nowrap">{{ b.number }}</a>
+                                <span class="chip ms-1">{{ b.kind }}</span>
+                                <div>{{ b.customer_name }}</div>
+                                <div class="small text-muted text-nowrap">{{ b.date|dmy }}{% if b.kind == 'Service' %} &middot; {{ b.label.split(' · ')[-1] }}{% endif %}</div></td>
+                            <td class="text-end text-nowrap"><span class="text-danger fw-semibold">{{ b.balance|inr }}</span>
+                                <div class="small text-muted">paid {{ b.paid|inr }}</div><div class="small text-muted">of {{ b.total|inr }}</div></td>
+                            <td class="text-nowrap">
+                                {% if b.promised_date %}{{ b.promised_date|dmy }}
+                                    {% if b.days_left < 0 %}<div><span class="due-badge due-over">{{ -b.days_left }}d late</span></div>
+                                    {% elif b.days_left <= 2 %}<div><span class="due-badge due-today">{{ 'Today' if b.days_left == 0 else 'In ' ~ b.days_left ~ 'd' }}</span></div>{% endif %}
+                                {% else %}<span class="text-muted">Not set</span>{% endif %}
+                            </td>
+                            <td class="text-nowrap">
+                                <a href="{{ b.history_link }}" class="text-decoration-none small" title="Open reminder history">
+                                {% if b.follow.reminders %}<i class="bi bi-whatsapp me-1"></i>{{ b.follow.reminders }} sent<div class="text-muted">last {{ b.follow.last|dmy }}</div>
+                                {% else %}<span class="text-muted">None yet</span>{% endif %}
+                                {% if b.follow.replies %}<div><i class="bi bi-reply me-1"></i>{{ b.follow.replies }} {{ 'reply' if b.follow.replies == 1 else 'replies' }}</div>{% endif %}
+                                </a>
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex flex-column gap-1">
+                                <form method="post" action="{{ url_for('whatsapp_payment_reminder') }}" target="_blank" class="d-inline" data-reload-after>
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="bill" value="{{ b.key }}">
+                                    <button class="btn btn-sm btn-light" type="submit" title="WhatsApp reminder" {{ 'disabled' if not b.phone }}><i class="bi bi-whatsapp" style="color:#16a34a"></i></button>
+                                </form>
+                                <button type="button" class="btn btn-sm btn-light" title="Set promised date" data-form-modal="#promiseModal" data-mode="edit"
+                                        data-action="{{ url_for('set_promise') }}" data-bill="{{ b.key }}" data-promised_date="{{ b.promised_date.isoformat() if b.promised_date else '' }}"
+                                        data-promise_note="{{ b.promise_note or '' }}" data-label="{{ b.number }} - {{ b.customer_name }}"><i class="bi bi-calendar-event"></i></button>
+                                <a href="{{ b.history_link }}" class="btn btn-sm btn-light" title="Reminder history and customer reply"><i class="bi bi-chat-left-text"></i></a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">Nothing pending.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {# ---------- Payment history ---------- #}
+        <div class="panel">
+            <div class="panel-head flex-wrap gap-2">
+                <h2><i class="bi bi-clock-history me-2"></i>Payment history</h2>
+                <div class="d-flex gap-2">
+                    <div class="input-group search-box">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="search" class="form-control table-search" data-target="#paymentsTable" placeholder="Search..." aria-label="Search payments">
+                    </div>
+                    <select class="form-select w-auto table-filter" data-target="#paymentsTable" data-attr="method" aria-label="Filter by method">
+                        <option value="">All methods</option>
+                        {% for m in payment_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="paymentsTable">
+                    <thead><tr><th>Date</th><th>Invoice / Service</th><th>Customer</th><th>Method</th><th>Reference</th><th class="text-end">Amount</th><th></th></tr></thead>
+                    <tbody>
+                    {% for p in history %}
+                        <tr data-method="{{ p.payment_method }}">
+                            <td class="text-nowrap">{{ p.payment_date|dmy }}</td>
+                            <td>
+                                {% if p.sale_id %}
+                                    <a href="{{ url_for('sale_detail', sale_id=p.sale_id) }}" class="fw-semibold text-decoration-none">{{ p.invoice_number }}</a>
+                                {% else %}
+                                    <a href="{{ url_for('service_detail', service_id=p.service_id) }}" class="fw-semibold text-decoration-none">{{ p.service_number }}</a>
+                                    <div class="small text-muted">{{ p.vehicle_number }}</div>
+                                {% endif %}
+                            </td>
+                            <td>{{ p.customer_name }}</td>
+                            <td><span class="chip">{{ p.payment_method }}</span></td>
+                            <td>{{ p.reference_no or '-' }}</td>
+                            <td class="text-end fw-semibold">{{ p.amount|inr }}</td>
+                            <td class="text-end">
+                                <form method="post" action="{{ url_for('delete_payment', payment_id=p.payment_id) }}" class="d-inline" data-confirm="Remove this payment of {{ p.amount|inr }}? The amount goes back to pending.">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove payment"><i class="bi bi-trash3"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                        <tr class="no-results {{ '' if not history else 'd-none' }}"><td colspan="7" class="text-center text-muted py-4">No payments found.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="promiseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" class="modal-content needs-validation" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="bill">
+            <div class="modal-header">
+                <h5 class="modal-title" data-add-text="Promised payment date" data-edit-text="Promised payment date">Promised payment date</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small mb-3" id="promiseLabel"></p>
+                <div class="mb-3">
+                    <label for="pm_date" class="form-label">The customer will pay the balance by <span class="text-danger">*</span></label>
+                    <input type="date" class="form-control" id="pm_date" name="promised_date" min="{{ today.isoformat() }}" required>
+                    <div class="invalid-feedback">Choose today or a later date.</div>
+                </div>
+                <div>
+                    <label for="pm_note" class="form-label">Note <span class="text-muted fw-normal">(optional)</span></label>
+                    <input type="text" class="form-control" id="pm_note" name="promise_note" maxlength="255" placeholder="Will pay after salary">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save date</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

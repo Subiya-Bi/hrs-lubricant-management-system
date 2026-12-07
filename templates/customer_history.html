@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ customer.customer_name }}{% endblock %}
+{% block heading %}{{ customer.customer_name }}{% endblock %}
+{% block subheading %}Customer purchase history{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('customers') }}" class="btn btn-light btn-sm mb-3"><i class="bi bi-arrow-left me-1"></i>Back to customers</a>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-4">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i class="bi bi-person-vcard me-2"></i>Contact details</h2></div>
+            <p class="mb-2"><i class="bi bi-telephone me-2 text-primary"></i>{{ customer.phone }}</p>
+            <p class="mb-2"><i class="bi bi-envelope me-2 text-primary"></i>{{ customer.email or 'No email' }}</p>
+            <p class="mb-2"><i class="bi bi-geo-alt me-2 text-primary"></i>{{ customer.address }}</p>
+            <p class="mb-0 small text-muted">Customer since {{ customer.created_at|dmy }}</p>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="row g-3">
+            <div class="col-sm-4"><div class="stat-card"><span class="stat-icon bg-blue"><i class="bi bi-receipt"></i></span>
+                <div><div class="stat-label">Invoices</div><div class="stat-value">{{ summary.purchases }}</div></div></div></div>
+            <div class="col-sm-4"><div class="stat-card"><span class="stat-icon bg-green"><i class="bi bi-currency-rupee"></i></span>
+                <div><div class="stat-label">Total spent</div><div class="stat-value">{{ summary.total_spent|inr }}</div></div></div></div>
+            <div class="col-sm-4"><div class="stat-card"><span class="stat-icon bg-amber"><i class="bi bi-hourglass-split"></i></span>
+                <div><div class="stat-label">Balance due</div><div class="stat-value">{{ summary.balance|inr }}</div></div></div></div>
+        </div>
+    </div>
+</div>
+
+<div class="panel mb-3">
+    <div class="panel-head"><h2><i class="bi bi-bag-check me-2"></i>Purchases</h2></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Invoice</th><th>Date</th><th class="text-end">Units</th><th class="text-end">Total</th><th class="text-end">Paid</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for s in sales %}
+                <tr>
+                    <td class="fw-semibold">{{ s.invoice_number }}</td>
+                    <td>{{ s.sale_date|dmy(true) }}</td>
+                    <td class="text-end">{{ s['items'] }}</td>
+                    <td class="text-end">{{ s.total_amount|inr }}</td>
+                    <td class="text-end">{{ s.amount_paid|inr }}</td>
+                    <td><span class="status status-{{ s.payment_status|lower }}">{{ s.payment_status }}</span></td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('sale_detail', sale_id=s.sale_id) }}" class="btn btn-sm btn-light">View</a>
+                        <a href="{{ url_for('download_invoice', sale_id=s.sale_id) }}" class="btn btn-sm btn-outline-primary" title="Download PDF"><i class="bi bi-file-earmark-pdf"></i></a>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">This customer has not purchased anything yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head"><h2><i class="bi bi-wrench-adjustable me-2"></i>Vehicle services</h2></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Bill no.</th><th>Date</th><th>Vehicle</th><th>Service</th><th class="text-end">Total</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for r in services %}
+                <tr>
+                    <td><a href="{{ url_for('service_detail', service_id=r.service_id) }}" class="fw-semibold text-decoration-none">{{ r.service_number }}</a></td>
+                    <td class="text-nowrap">{{ r.service_date|dmy }}</td>
+                    <td><div class="fw-semibold">{{ r.vehicle_number }}</div><div class="small text-muted">{{ r.vehicle_model }}</div></td>
+                    <td><span class="chip">{{ r.service_type }}</span></td>
+                    <td class="text-end">{{ r.total_cost|inr }}</td>
+                    <td><span class="status status-{{ r.payment_status|lower }}">{{ r.payment_status }}</span></td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No service records linked to this customer.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

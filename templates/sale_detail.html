@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ sale.invoice_number }}{% endblock %}
+{% block heading %}Invoice {{ sale.invoice_number }}{% endblock %}
+{% block subheading %}{{ sale.sale_date|dmy(true) }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a href="{{ url_for('sales') }}" class="btn btn-light btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to sales</a>
+    <a href="{{ url_for('reminder_history', kind='sale', bill_id=sale.sale_id) }}" class="btn btn-light btn-sm"><i class="bi bi-chat-left-text me-1"></i>Reminder history</a>
+    <a href="{{ url_for('download_invoice', sale_id=sale.sale_id) }}" class="btn btn-primary btn-sm ms-auto"><i class="bi bi-file-earmark-pdf me-1"></i>Download PDF Invoice</a>
+    {% if balance > 0 %}
+        <a href="{{ url_for('payments', sale_id=sale.sale_id) }}" class="btn btn-success btn-sm"><i class="bi bi-cash-coin me-1"></i>Record Payment</a>
+    {% endif %}
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="panel">
+            <div class="d-flex justify-content-between flex-wrap gap-3 mb-3">
+                <div>
+                    <div class="small text-muted">BILL TO</div>
+                    <div class="fw-bold fs-5">{{ sale.customer_name or 'Walk-in Customer' }}</div>
+                    {% if sale.phone %}<div>{{ sale.phone }}</div>{% endif %}
+                    {% if sale.email %}<div>{{ sale.email }}</div>{% endif %}
+                    {% if sale.address %}<div class="text-muted">{{ sale.address }}</div>{% endif %}
+                </div>
+                <div class="text-end">
+                    <span class="status status-{{ sale.payment_status|lower }}">{{ sale.payment_status }}</span>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>#</th><th>Product</th><th>Brand</th><th class="text-end">Qty</th><th class="text-end">Unit price</th><th class="text-end">Amount</th></tr></thead>
+                    <tbody>
+                    {% for i in items %}
+                        <tr><td>{{ loop.index }}</td><td class="fw-semibold">{{ i.product_name }}</td><td>{{ i.brand }}</td>
+                            <td class="text-end">{{ i.quantity }}</td><td class="text-end">{{ i.unit_price|inr }}</td><td class="text-end">{{ i.line_total|inr }}</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="panel mb-3">
+            <div class="panel-head"><h2><i class="bi bi-calculator me-2"></i>Bill summary</h2></div>
+            <dl class="bill-lines">
+                <div><dt>Subtotal</dt><dd>{{ sale.subtotal|inr }}</dd></div>
+                <div><dt>Discount ({{ '%g'|format(sale.discount_percent|float) }}%)</dt><dd>- {{ sale.discount_amount|inr }}</dd></div>
+                <div><dt>GST ({{ '%g'|format(sale.gst_percent|float) }}%)</dt><dd>{{ sale.gst_amount|inr }}</dd></div>
+                <div class="grand"><dt>Total</dt><dd>{{ sale.total_amount|inr }}</dd></div>
+                <div><dt>Paid</dt><dd>{{ sale.amount_paid|inr }}</dd></div>
+                <div><dt class="fw-bold">Balance due</dt><dd class="fw-bold {{ 'text-danger' if balance > 0 else 'text-success' }}">{{ balance|inr }}</dd></div>
+                {% if balance > 0 %}<div><dt>Promised by</dt><dd class="{{ 'text-danger' if sale.promised_date and sale.promised_date < today }}">{{ sale.promised_date|dmy if sale.promised_date else 'Not set' }}</dd></div>{% endif %}
+            </dl>
+        </div>
+        <div class="panel">
+            <div class="panel-head"><h2><i class="bi bi-cash-coin me-2"></i>Payments</h2></div>
+            {% if payments %}
+                <ul class="list-clean">
+                {% for p in payments %}
+                    <li><div><div class="fw-semibold">{{ p.payment_method }}</div>
+                        <div class="small text-muted">{{ p.payment_date|dmy }}{% if p.reference_no %} &middot; {{ p.reference_no }}{% endif %}</div></div>
+                        <span class="fw-semibold">{{ p.amount|inr }}</span></li>
+                {% endfor %}
+                </ul>
+            {% else %}
+                <div class="empty"><i class="bi bi-hourglass"></i>No payment received yet.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

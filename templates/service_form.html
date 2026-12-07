@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% set editing = service is not none %}
+{% block title %}{{ 'Edit service' if editing else 'New service' }}{% endblock %}
+{% block heading %}{{ 'Edit service ' ~ service.service_number if editing else 'New service' }}{% endblock %}
+{% block subheading %}Products you add here are taken out of stock automatically{% endblock %}
+
+{% block content %}
+{% set s = service or {} %}
+<form method="post" id="saleForm" class="needs-validation" novalidate
+      action="{{ url_for('edit_service', service_id=service.service_id) if editing else url_for('new_service') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+        <div class="col-xl-8">
+            {# ---------- Customer and vehicle ---------- #}
+            <div class="panel mb-3">
+                <div class="panel-head"><h2><i class="bi bi-car-front me-2"></i>Customer and vehicle</h2></div>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="sv_customer" class="form-label">Registered customer <span class="text-muted fw-normal">(optional, fills name and phone)</span></label>
+                        <select class="form-select" id="sv_customer" name="customer_id">
+                            <option value="">Not a registered customer</option>
+                            {% for c in customers %}<option value="{{ c.customer_id }}" data-name="{{ c.customer_name }}" data-phone="{{ c.phone }}" {{ 'selected' if s.customer_id == c.customer_id }}>{{ c.customer_name }} - {{ c.phone }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="sv_name" class="form-label">Customer name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="sv_name" name="customer_name" maxlength="120" required value="{{ s.customer_name or '' }}">
+                        <div class="invalid-feedback">Enter the customer's name.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="sv_contact" class="form-label">Phone number <span class="text-danger">*</span></label>
+                        <input type="tel" class="form-control" id="sv_contact" name="contact_number" required pattern="\+?[0-9][0-9 \-]{6,13}[0-9]" value="{{ s.contact_number or '' }}">
+                        <div class="invalid-feedback">Enter a valid phone number (8 to 15 digits).</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="sv_vnum" class="form-label">Vehicle number <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control text-uppercase" id="sv_vnum" name="vehicle_number" maxlength="20" required placeholder="TN 37 AB 1234" value="{{ s.vehicle_number or '' }}">
+                        <div class="invalid-feedback">Enter the vehicle number.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="sv_model" class="form-label">Vehicle model <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="sv_model" name="vehicle_model" maxlength="80" required placeholder="Maruti Swift" value="{{ s.vehicle_model or '' }}">
+                        <div class="invalid-feedback">Enter the vehicle model.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="sv_km" class="form-label">Odometer (km)</label>
+                        <input type="number" class="form-control" id="sv_km" name="odometer_km" min="0" step="1" placeholder="42150" value="{{ s.odometer_km if s.odometer_km is not none else '' }}">
+                    </div>
+                </div>
+            </div>
+
+            {# ---------- Work done ---------- #}
+            <div class="panel mb-3">
+                <div class="panel-head"><h2><i class="bi bi-wrench-adjustable me-2"></i>Work done</h2></div>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="sv_type" class="form-label">Service type <span class="text-danger">*</span></label>
+                        <select class="form-select" id="sv_type" name="service_type" required>
+                            <option value="">Choose...</option>
+                            {% for t in service_types %}<option value="{{ t }}" {{ 'selected' if s.service_type == t }}>{{ t }}</option>{% endfor %}
+                        </select>
+                        <div class="invalid-feedback">Choose a service type.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="sv_date" class="form-label">Service date <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control" id="sv_date" name="service_date" required max="{{ today.isoformat() }}" value="{{ s.service_date.isoformat() if s.service_date else today.isoformat() }}">
+                        <div class="invalid-feedback">Choose the service date.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="sv_next" class="form-label">Next service due</label>
+                        <input type="date" class="form-control" id="sv_next" name="next_service_date" value="{{ s.next_service_date.isoformat() if s.next_service_date else '' }}">
+                        <div class="d-flex gap-2 mt-1 small">
+                            <span class="text-muted">Set:</span>
+                            <a href="#" data-next-months="1">1 month</a><a href="#" data-next-months="3">3 months</a><a href="#" data-next-months="6">6 months</a>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label for="sv_desc" class="form-label">Description of work <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="sv_desc" name="service_description" rows="3" maxlength="2000" required placeholder="Engine oil change, oil filter replaced, general check-up">{{ s.service_description or '' }}</textarea>
+                        <div class="invalid-feedback">Describe the work done.</div>
+                    </div>
+                    <div class="col-12">
+                        <label for="sv_other" class="form-label">Other parts used <span class="text-muted fw-normal">(not from stock, optional)</span></label>
+                        <input type="text" class="form-control" id="sv_other" name="other_parts" maxlength="255" placeholder="Oil filter, air filter" value="{{ s.other_parts or '' }}">
+                    </div>
+                </div>
+            </div>
+
+            {# ---------- Products from stock ---------- #}
+            <div class="panel">
+                <div class="panel-head">
+                    <h2><i class="bi bi-droplet-half me-2"></i>Lubricants from stock</h2>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="addRow"><i class="bi bi-plus-lg me-1"></i>Add product</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0" id="saleItems">
+                        <thead><tr><th style="min-width:300px">Product</th><th style="width:100px">In stock</th><th style="width:110px">Quantity</th>
+                            <th class="text-end" style="width:120px">Unit price</th><th class="text-end" style="width:130px">Amount</th><th style="width:50px"></th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="form-text">Leave the product empty if no lubricant was used from stock (labour-only job).</div>
+                <div class="text-danger small mt-2 d-none" id="saleError"></div>
+            </div>
+        </div>
+
+        {# ---------- Bill summary ---------- #}
+        <div class="col-xl-4">
+            <div class="panel sticky-xl-top" style="top: 90px">
+                <div class="panel-head"><h2><i class="bi bi-calculator me-2"></i>Service bill</h2></div>
+                <div class="row g-2 mb-3">
+                    <div class="col-7">
+                        <label for="labour_charge" class="form-label">Labour charge (&#8377;)</label>
+                        <input type="number" class="form-control" id="labour_charge" name="labour_charge" min="0" step="0.01" value="{{ s.labour_charge if editing else 0 }}">
+                    </div>
+                    <div class="col-5">
+                        <label for="gst_percent" class="form-label">GST %</label>
+                        <input type="number" class="form-control" id="gst_percent" name="gst_percent" min="0" max="100" step="0.01" value="{{ s.gst_percent if editing else default_gst }}">
+                    </div>
+                </div>
+                <input type="hidden" id="discount_percent" value="0">
+                <dl class="bill-lines">
+                    <div><dt>Lubricants</dt><dd id="sumSubtotal">&#8377;0.00</dd></div>
+                    <div><dt>Labour</dt><dd id="sumLabour">&#8377;0.00</dd></div>
+                    <div><dt>GST</dt><dd id="sumGst">&#8377;0.00</dd></div>
+                    <div class="grand"><dt>Total</dt><dd id="sumTotal">&#8377;0.00</dd></div>
+                </dl>
+                <span id="sumDiscount" class="d-none"></span>
+                <hr>
+                {% if editing %}
+                    <div class="d-flex justify-content-between small"><span class="text-muted">Already paid</span><strong>{{ s.amount_paid|inr }}</strong></div>
+                    <input type="hidden" id="amount_paid" value="0" data-already-paid="{{ s.amount_paid }}">
+                    <div class="form-text">Payments are recorded on the Payments page.</div>
+                    <div class="d-flex justify-content-between mt-2 small"><span class="text-muted">Balance after this change</span><strong id="sumBalance">&#8377;0.00</strong></div>
+                {% else %}
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label for="amount_paid" class="form-label">Paid now (&#8377;)</label>
+                            <input type="number" class="form-control" id="amount_paid" name="amount_paid" value="0" min="0" step="0.01">
+                        </div>
+                        <div class="col-6">
+                            <label for="payment_method" class="form-label">Method</label>
+                            <select class="form-select" id="payment_method" name="payment_method">
+                                {% for m in payment_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12"><button type="button" class="btn btn-link btn-sm p-0" id="payFull">Customer is paying the full amount</button></div>
+                        <div class="col-12">
+                            <label for="reference_no" class="form-label">Reference no. <span class="text-muted fw-normal">(UPI / bank, optional)</span></label>
+                            <input type="text" class="form-control" id="reference_no" name="reference_no" maxlength="60">
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between mt-3 small"><span class="text-muted">Balance to collect later</span><strong id="sumBalance">&#8377;0.00</strong></div>
+                {% endif %}
+                {% set promised_value = s.promised_date.isoformat() if s.promised_date else '' %}{% set promise_note_value = s.promise_note or '' %}
+                <div class="promise-box mt-3 d-none" id="promiseBox">
+                    <div class="small fw-semibold mb-2" style="color:#164E4A"><i class="bi bi-calendar-event me-1"></i>Balance left: when will the customer pay?</div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label for="promised_date" class="form-label">Promised date <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" id="promised_date" name="promised_date" min="{{ today.isoformat() }}" value="{{ promised_value }}">
+                        </div>
+                        <div class="col-6">
+                            <label for="promise_note" class="form-label">Note</label>
+                            <input type="text" class="form-control" id="promise_note" name="promise_note" maxlength="255" placeholder="After salary" value="{{ promise_note_value }}">
+                        </div>
+                    </div>
+                    <div class="form-text">It will appear under "Payments due" 2 days before this date, with a WhatsApp reminder button.</div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 mt-3 py-2"><i class="bi bi-check2-circle me-1"></i>{{ 'Save changes' if editing else 'Save service' }}</button>
+                <a href="{{ url_for('service_detail', service_id=service.service_id) if editing else url_for('services') }}" class="btn btn-light w-100 mt-2">Cancel</a>
+            </div>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block page_data %}
+<script>
+    window.HRS_PRODUCTS = {{ products|tojson }};
+    window.HRS_EXISTING_ROWS = {{ existing_rows|tojson }};
+    window.HRS_SERVICE_FORM = true;
+</script>
+{% endblock %}

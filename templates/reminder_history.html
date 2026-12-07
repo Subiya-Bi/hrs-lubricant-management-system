@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Reminder history {{ bill.number }}{% endblock %}
+{% block heading %}Reminder history{% endblock %}
+{% block subheading %}{{ bill.type }} {{ bill.label }} &middot; {{ bill.customer }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a href="{{ url_for('payments') }}" class="btn btn-light btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to payments</a>
+    <a href="{{ bill.link }}" class="btn btn-light btn-sm"><i class="bi bi-receipt me-1"></i>Open the bill</a>
+    {% if bill.balance > 0 %}
+        <form method="post" action="{{ url_for('whatsapp_payment_reminder') }}" target="_blank" class="d-inline ms-auto" data-reload-after>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="bill" value="{{ bill.key }}">
+            <button class="btn btn-success btn-sm" type="submit" {{ 'disabled' if not bill.phone }}><i class="bi bi-whatsapp me-1"></i>Send WhatsApp reminder</button>
+        </form>
+        <a href="{{ url_for('payments', **({'sale_id': bill.id} if bill.kind == 'sale' else {'service_id': bill.id})) }}" class="btn btn-primary btn-sm"><i class="bi bi-cash-coin me-1"></i>Record payment</a>
+    {% endif %}
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-amber"><i class="bi bi-hourglass-split"></i></span>
+        <div><div class="stat-label">Balance due</div><div class="stat-value">{{ bill.balance|inr }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-blue"><i class="bi bi-calendar-event"></i></span>
+        <div><div class="stat-label">Promised date</div><div class="stat-value">{{ bill.promised_date|dmy if bill.promised_date and bill.balance > 0 else '-' }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-green"><i class="bi bi-whatsapp"></i></span>
+        <div><div class="stat-label">Reminders sent</div><div class="stat-value">{{ entries|selectattr('kind', 'equalto', 'Reminder')|list|length }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-blue"><i class="bi bi-chat-left-text"></i></span>
+        <div><div class="stat-label">Replies noted</div><div class="stat-value">{{ entries|selectattr('kind', 'equalto', 'Reply')|list|length }}</div></div></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-xl-5">
+        <form method="post" action="{{ url_for('save_reply', kind=bill.kind, bill_id=bill.id) }}" class="panel needs-validation" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="panel-head"><h2><i class="bi bi-reply me-2"></i>Save the customer's reply</h2></div>
+            <p class="small text-muted">When the customer answers on WhatsApp (or by phone, or in the shop), write what they said here so it is not forgotten.</p>
+            <div class="mb-3">
+                <label for="reply" class="form-label">What did the customer say? <span class="text-danger">*</span></label>
+                <textarea class="form-control" id="reply" name="reply" rows="3" maxlength="1000" required placeholder="Will pay on Saturday after salary"></textarea>
+                <div class="invalid-feedback">Type what the customer replied.</div>
+            </div>
+            {% if bill.balance > 0 %}
+            <div class="mb-3">
+                <label for="r_date" class="form-label">New promised date <span class="text-muted fw-normal">(optional)</span></label>
+                <input type="date" class="form-control" id="r_date" name="promised_date" min="{{ today.isoformat() }}">
+                <div class="form-text">Fill this if the customer gave a new date. The next reminder will use it.</div>
+            </div>
+            {% endif %}
+            <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg me-1"></i>Save reply</button>
+        </form>
+    </div>
+    <div class="col-xl-7">
+        <div class="panel">
+            <div class="panel-head"><h2><i class="bi bi-clock-history me-2"></i>History</h2><span class="small text-muted">Newest first</span></div>
+            {% for e in entries %}
+                <div class="followup {{ 'followup-reply' if e.kind == 'Reply' else 'followup-reminder' }}">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        {% if e.kind == 'Reminder' %}
+                            <span class="chip"><i class="bi bi-whatsapp me-1"></i>Reminder sent</span>
+                        {% else %}
+                            <span class="chip chip-reply"><i class="bi bi-reply me-1"></i>Customer replied</span>
+                        {% endif %}
+                        <span class="small text-muted">{{ e.created_at|dmy(true) }}</span>
+                        <form method="post" action="{{ url_for('delete_followup', followup_id=e.followup_id) }}" class="ms-auto" data-confirm="Remove this entry from the history?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-link text-muted p-0" type="submit" title="Remove entry"><i class="bi bi-x-lg"></i></button>
+                        </form>
+                    </div>
+                    <div class="followup-text">{{ e.message }}</div>
+                    {% if e.new_promised_date %}<div class="small mt-1" style="color:var(--petrol)"><i class="bi bi-calendar-check me-1"></i>New promised date: {{ e.new_promised_date|dmy }}</div>{% endif %}
+                </div>
+            {% else %}
+                <div class="empty"><i class="bi bi-chat-square-dots"></i>{% if bill.balance > 0 %}No reminders sent yet. Use the green WhatsApp button above, and the message is saved here automatically.{% else %}This bill is fully paid. No reminders were sent.{% endif %}</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

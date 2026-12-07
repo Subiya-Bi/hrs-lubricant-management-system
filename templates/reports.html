@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block heading %}Reports &amp; Analytics{% endblock %}
+{% block subheading %}Sales, stock and customer reports{% endblock %}
+
+{% block content %}
+{# ---------- Overall figures ---------- #}
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-green"><i class="bi bi-currency-rupee"></i></span>
+        <div><div class="stat-label">Sales revenue</div><div class="stat-value">{{ overall.revenue|inr }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-navy"><i class="bi bi-wrench-adjustable"></i></span>
+        <div><div class="stat-label">Service revenue</div><div class="stat-value">{{ service_total|inr }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-indigo"><i class="bi bi-percent"></i></span>
+        <div><div class="stat-label">GST collected</div><div class="stat-value">{{ overall.gst|inr }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><span class="stat-icon bg-blue"><i class="bi bi-boxes"></i></span>
+        <div><div class="stat-label">Stock value (at cost)</div><div class="stat-value">{{ stock_value|inr }}</div></div></div></div>
+</div>
+
+{# ---------- Charts ---------- #}
+<div class="row g-3 mb-3">
+    <div class="col-lg-7"><div class="panel h-100">
+        <div class="panel-head"><h2><i class="bi bi-bar-chart-line me-2"></i>Monthly revenue - last 6 months</h2></div>
+        <div class="chart-box"><canvas id="monthlyChart"></canvas></div></div></div>
+    <div class="col-lg-5"><div class="panel h-100">
+        <div class="panel-head"><h2><i class="bi bi-pie-chart me-2"></i>Product-wise sales, incl. services (top 8)</h2></div>
+        <div class="chart-box"><canvas id="productChart"></canvas></div></div></div>
+</div>
+
+<ul class="nav nav-pills report-tabs mb-3" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-daily" type="button">Daily sales</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-monthly" type="button">Monthly sales</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-products" type="button">Product-wise sales</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-stock" type="button">Stock availability</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-low" type="button">Low stock <span class="badge text-bg-danger ms-1">{{ low_stock|length }}</span></button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-customers" type="button">Customer purchases</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-services" type="button">Services</button></li>
+</ul>
+
+<div class="tab-content">
+    {# ---------- Daily ---------- #}
+    <div class="tab-pane fade show active" id="tab-daily">
+        <div class="panel">
+            <div class="panel-head flex-wrap gap-2">
+                <h2>Daily sales report - {{ day|dmy }}</h2>
+                <form method="get" action="{{ url_for('reports') }}" class="d-flex gap-2">
+                    <input type="hidden" name="month" value="{{ month_start.strftime('%Y-%m') }}">
+                    <input type="date" class="form-control" name="day" value="{{ day.isoformat() }}" max="{{ today.isoformat() }}" aria-label="Report date">
+                    <button class="btn btn-primary" type="submit">Show</button>
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Invoice</th><th>Time</th><th>Customer</th><th class="text-end">Subtotal</th><th class="text-end">Discount</th><th class="text-end">GST</th><th class="text-end">Total</th><th>Status</th></tr></thead>
+                    <tbody>
+                    {% for s in daily_sales %}
+                        <tr><td><a class="fw-semibold text-decoration-none" href="{{ url_for('sale_detail', sale_id=s.sale_id) }}">{{ s.invoice_number }}</a></td>
+                            <td>{{ s.sale_date.strftime('%I:%M %p') }}</td><td>{{ s.customer_name }}</td>
+                            <td class="text-end">{{ s.subtotal|inr }}</td><td class="text-end">{{ s.discount_amount|inr }}</td>
+                            <td class="text-end">{{ s.gst_amount|inr }}</td><td class="text-end fw-semibold">{{ s.total_amount|inr }}</td>
+                            <td><span class="status status-{{ s.payment_status|lower }}">{{ s.payment_status }}</span></td></tr>
+                    {% else %}
+                        <tr><td colspan="8" class="text-center text-muted py-4">No sales on this date.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot><tr><th colspan="6">{{ daily_sales|length }} invoice(s)</th><th class="text-end">{{ daily_total|inr }}</th><th></th></tr></tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {# ---------- Monthly ---------- #}
+    <div class="tab-pane fade" id="tab-monthly">
+        <div class="panel">
+            <div class="panel-head flex-wrap gap-2">
+                <h2>Monthly sales report - {{ month_start.strftime('%B %Y') }}</h2>
+                <form method="get" action="{{ url_for('reports') }}" class="d-flex gap-2">
+                    <input type="hidden" name="day" value="{{ day.isoformat() }}">
+                    <input type="hidden" name="tab" value="monthly">
+                    <input type="month" class="form-control" name="month" value="{{ month_start.strftime('%Y-%m') }}" max="{{ today.strftime('%Y-%m') }}" aria-label="Report month">
+                    <button class="btn btn-primary" type="submit">Show</button>
+                </form>
+            </div>
+            <div class="chart-box mb-3"><canvas id="dailyChart"></canvas></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Date</th><th class="text-end">Invoices</th><th class="text-end">GST</th><th class="text-end">Sales total</th></tr></thead>
+                    <tbody>
+                    {% for r in monthly_rows %}
+                        <tr><td>{{ r.d|dmy }}</td><td class="text-end">{{ r.invoices }}</td><td class="text-end">{{ r.gst|inr }}</td><td class="text-end fw-semibold">{{ r.total|inr }}</td></tr>
+                    {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">No sales in this month.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot><tr><th>Month total</th><th class="text-end">{{ monthly_invoices }}</th><th></th><th class="text-end">{{ monthly_total|inr }}</th></tr></tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {# ---------- Product-wise ---------- #}
+    <div class="tab-pane fade" id="tab-products">
+        <div class="panel">
+            <div class="panel-head"><h2>Product-wise sales</h2></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>#</th><th>Product</th><th>Brand</th><th>Category</th><th class="text-end">Units sold</th><th class="text-end">Value (before GST)</th></tr></thead>
+                    <tbody>
+                    {% for r in product_sales %}
+                        <tr><td>{{ loop.index }}</td><td class="fw-semibold">{{ r.product_name }}</td><td>{{ r.brand }}</td><td><span class="chip">{{ r.category }}</span></td>
+                            <td class="text-end">{{ r.units_sold }}</td><td class="text-end">{{ r.sales_value|inr }}</td></tr>
+                    {% else %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">No products sold yet.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {# ---------- Stock ---------- #}
+    <div class="tab-pane fade" id="tab-stock">
+        <div class="panel">
+            <div class="panel-head"><h2>Stock availability</h2></div>
+            <div class="chart-box tall mb-3"><canvas id="stockChart"></canvas></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Product</th><th>Brand</th><th>Category</th><th class="text-end">In stock</th><th class="text-end">Alert level</th><th class="text-end">Stock value (cost)</th></tr></thead>
+                    <tbody>
+                    {% for p in stock %}
+                        <tr><td class="fw-semibold">{{ p.product_name }}</td><td>{{ p.brand }}</td><td><span class="chip">{{ p.category }}</span></td>
+                            <td class="text-end"><span class="badge {{ 'text-bg-warning' if p.quantity <= p.low_stock_threshold else 'text-bg-success' }}">{{ p.quantity }}</span></td>
+                            <td class="text-end">{{ p.low_stock_threshold }}</td><td class="text-end">{{ p.stock_value|inr }}</td></tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot><tr><th colspan="5">Total stock value</th><th class="text-end">{{ stock_value|inr }}</th></tr></tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {# ---------- Low stock ---------- #}
+    <div class="tab-pane fade" id="tab-low">
+        <div class="panel">
+            <div class="panel-head"><h2>Low-stock report</h2></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Product</th><th>Brand</th><th class="text-end">In stock</th><th class="text-end">Alert level</th><th class="text-end">Short by</th><th></th></tr></thead>
+                    <tbody>
+                    {% for p in low_stock %}
+                        <tr><td class="fw-semibold">{{ p.product_name }}</td><td>{{ p.brand }}</td>
+                            <td class="text-end"><span class="badge {{ 'text-bg-danger' if p.quantity == 0 else 'text-bg-warning' }}">{{ p.quantity }}</span></td>
+                            <td class="text-end">{{ p.low_stock_threshold }}</td>
+                            <td class="text-end">{{ p.low_stock_threshold - p.quantity }}</td>
+                            <td class="text-end"><a href="{{ url_for('edit_product', product_id=p.product_id) }}" class="btn btn-sm btn-outline-primary">Update stock</a></td></tr>
+                    {% else %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">No low-stock products. Everything is above its alert level.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {# ---------- Customers ---------- #}
+    <div class="tab-pane fade" id="tab-customers">
+        <div class="panel">
+            <div class="panel-head"><h2>Customer purchase report</h2></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Customer</th><th>Phone</th><th class="text-end">Invoices</th><th class="text-end">Total purchases</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Last purchase</th></tr></thead>
+                    <tbody>
+                    {% for c in customer_report %}
+                        <tr><td><a class="fw-semibold text-decoration-none" href="{{ url_for('customer_history', customer_id=c.customer_id) }}">{{ c.customer_name }}</a></td>
+                            <td>{{ c.phone }}</td><td class="text-end">{{ c.invoices }}</td><td class="text-end">{{ c.total_spent|inr }}</td>
+                            <td class="text-end">{{ c.paid|inr }}</td>
+                            <td class="text-end {{ 'text-danger fw-semibold' if c.balance > 0 }}">{{ c.balance|inr }}</td>
+                            <td>{{ c.last_purchase|dmy }}</td></tr>
+                    {% else %}
+                        <tr><td colspan="7" class="text-center text-muted py-4">No customers yet.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {# ---------- Services ---------- #}
+    <div class="tab-pane fade" id="tab-services">
+        <div class="panel">
+            <div class="panel-head"><h2>Service report by type of work</h2></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Service type</th><th class="text-end">Jobs</th><th class="text-end">Lubricants</th><th class="text-end">Labour</th><th class="text-end">Total billed</th><th class="text-end">Pending</th></tr></thead>
+                    <tbody>
+                    {% for r in service_report %}
+                        <tr><td><span class="chip">{{ r.service_type }}</span></td><td class="text-end">{{ r.jobs }}</td>
+                            <td class="text-end">{{ r.parts|inr }}</td><td class="text-end">{{ r.labour|inr }}</td>
+                            <td class="text-end fw-semibold">{{ r.total|inr }}</td>
+                            <td class="text-end {{ 'text-danger fw-semibold' if r.pending > 0 }}">{{ r.pending|inr }}</td></tr>
+                    {% else %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">No service jobs yet.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot><tr><th colspan="4">Total</th><th class="text-end">{{ service_total|inr }}</th><th></th></tr></tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_data %}
+<script>
+    window.HRS_CHARTS = {{ charts|tojson }};
+    window.HRS_ACTIVE_TAB = {{ request.args.get('tab', '')|tojson }};
+</script>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Sales & Billing{% endblock %}
+{% block heading %}Sales &amp; Billing{% endblock %}
+{% block subheading %}{{ sales|length }} invoices{% endblock %}
+
+{% block content %}
+<div class="panel">
+    <div class="panel-head flex-wrap gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            <div class="input-group search-box">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="search" class="form-control table-search" data-target="#salesTable" placeholder="Search invoice or customer..." aria-label="Search sales">
+            </div>
+            <select class="form-select w-auto table-filter" data-target="#salesTable" data-attr="status" aria-label="Filter by payment status">
+                <option value="">All statuses</option>
+                <option value="Paid">Paid</option><option value="Partial">Partial</option><option value="Pending">Pending</option>
+            </select>
+        </div>
+        <a href="{{ url_for('new_sale') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>New sale</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="salesTable">
+            <thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th class="text-end">Total</th><th class="text-end">Paid</th>
+                <th class="text-end">Balance</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+            {% for s in sales %}
+                <tr data-status="{{ s.payment_status }}">
+                    <td class="fw-semibold">{{ s.invoice_number }}</td>
+                    <td>{{ s.customer_name }}</td>
+                    <td class="text-nowrap">{{ s.sale_date|dmy(true) }}</td>
+                    <td class="text-end">{{ s.total_amount|inr }}</td>
+                    <td class="text-end">{{ s.amount_paid|inr }}</td>
+                    <td class="text-end">{{ (s.total_amount - s.amount_paid)|inr }}</td>
+                    <td><span class="status status-{{ s.payment_status|lower }}">{{ s.payment_status }}</span></td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('sale_detail', sale_id=s.sale_id) }}" class="btn btn-sm btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+                        <a href="{{ url_for('download_invoice', sale_id=s.sale_id) }}" class="btn btn-sm btn-outline-primary" title="Download PDF invoice"><i class="bi bi-file-earmark-pdf"></i></a>
+                        <form method="post" action="{{ url_for('delete_sale', sale_id=s.sale_id) }}" class="d-inline" data-confirm="Cancel invoice {{ s.invoice_number }}? Stock will be added back and its payments removed.">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Cancel sale"><i class="bi bi-trash3"></i></button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+                <tr class="no-results {{ '' if not sales else 'd-none' }}"><td colspan="8" class="text-center text-muted py-4">No sales found.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Service history {{ vehicle }}{% endblock %}
+{% block heading %}Service history: {{ vehicle }}{% endblock %}
+{% block subheading %}{{ services|length }} visit{{ '' if services|length == 1 else 's' }}, total billed {{ total|inr }}{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('services') }}" class="btn btn-light btn-sm mb-3"><i class="bi bi-arrow-left me-1"></i>All services</a>
+<div class="panel">
+    {% if services %}
+    <div class="timeline">
+        {% for r in services %}
+        <div class="timeline-item">
+            <div class="d-flex justify-content-between flex-wrap gap-2">
+                <div><span class="fw-bold">{{ r.service_date|dmy }}</span>
+                    <span class="chip ms-1">{{ r.service_type }}</span>
+                    <a href="{{ url_for('service_detail', service_id=r.service_id) }}" class="ms-2 small">{{ r.service_number }}</a></div>
+                <span><span class="status status-{{ r.payment_status|lower }} me-2">{{ r.payment_status }}</span><span class="fw-bold">{{ r.total_cost|inr }}</span></span>
+            </div>
+            <div class="small text-muted mb-1">{{ r.vehicle_model }}{% if r.odometer_km is not none %} &middot; {{ '{:,}'.format(r.odometer_km) }} km{% endif %} &middot; {{ r.customer_name }}, {{ r.contact_number }}</div>
+            <div>{{ r.service_description }}</div>
+            {% if r['items'] %}
+                <div class="small mt-1"><i class="bi bi-droplet-half me-1" style="color: var(--amber)"></i>{% for i in r['items'] %}{{ i.brand }} {{ i.product_name }} x{{ i.quantity }}{{ ', ' if not loop.last }}{% endfor %}</div>
+            {% endif %}
+            {% if r.next_service_date %}<div class="small mt-1 text-muted"><i class="bi bi-bell me-1"></i>Next service due {{ r.next_service_date|dmy }}</div>{% endif %}
+            {% if r.amount_paid < r.total_cost %}
+                <div class="small mt-1 text-danger">Balance {{ (r.total_cost - r.amount_paid)|inr }}
+                    <a href="{{ url_for('payments', service_id=r.service_id) }}" class="ms-2">Record payment</a></div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+        <div class="empty"><i class="bi bi-search"></i>No service records for this vehicle number.</div>
+    {% endif %}
+</div>
+{% endblock %}

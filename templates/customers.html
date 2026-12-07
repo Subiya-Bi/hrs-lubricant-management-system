@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+{% block heading %}Customers{% endblock %}
+{% block subheading %}{{ customers|length }} registered customers{% endblock %}
+
+{% block content %}
+<div class="panel">
+    <div class="panel-head flex-wrap gap-2">
+        <div class="input-group search-box">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="search" class="form-control table-search" data-target="#customersTable" placeholder="Search by name, phone, address..." aria-label="Search customers">
+        </div>
+        <button type="button" class="btn btn-primary" data-form-modal="#customerModal" data-mode="add"
+                data-action="{{ url_for('add_customer') }}"><i class="bi bi-person-plus me-1"></i>Add Customer</button>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="customersTable">
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Address</th><th class="text-end">Purchases</th>
+                <th class="text-end">Total spent</th><th class="text-end">Balance due</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+            {% for c in customers %}
+                <tr>
+                    <td class="fw-semibold">{{ c.customer_name }}</td>
+                    <td>{{ c.phone }}</td>
+                    <td>{{ c.email or '-' }}</td>
+                    <td>{{ c.address }}</td>
+                    <td class="text-end">{{ c.purchases }}</td>
+                    <td class="text-end">{{ c.total_spent|inr }}</td>
+                    <td class="text-end {{ 'text-danger fw-semibold' if c.balance > 0 }}">{{ c.balance|inr }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('customer_history', customer_id=c.customer_id) }}" class="btn btn-sm btn-outline-secondary" title="Purchase history"><i class="bi bi-clock-history"></i></a>
+                        <button type="button" class="btn btn-sm btn-outline-primary" title="Edit"
+                                data-form-modal="#customerModal" data-mode="edit"
+                                data-action="{{ url_for('edit_customer', customer_id=c.customer_id) }}"
+                                data-customer_name="{{ c.customer_name }}" data-phone="{{ c.phone }}"
+                                data-email="{{ c.email or '' }}" data-address="{{ c.address }}"><i class="bi bi-pencil"></i></button>
+                        <form method="post" action="{{ url_for('delete_customer', customer_id=c.customer_id) }}" class="d-inline" data-confirm="Delete customer '{{ c.customer_name }}'?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash3"></i></button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+                <tr class="no-results {{ '' if not customers else 'd-none' }}"><td colspan="8" class="text-center text-muted py-4">No customers found.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{# One pop-up form used for both Add and Edit (script.js fills it in) #}
+<div class="modal fade" id="customerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" class="modal-content needs-validation" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header">
+                <h5 class="modal-title" data-add-text="Add Customer" data-edit-text="Edit Customer">Add Customer</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="c_name" class="form-label">Customer name <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="c_name" name="customer_name" maxlength="120" required>
+                    <div class="invalid-feedback">Customer name is required.</div>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label for="c_phone" class="form-label">Phone number <span class="text-danger">*</span></label>
+                        <input type="tel" class="form-control" id="c_phone" name="phone" required pattern="\+?[0-9][0-9 \-]{6,13}[0-9]" placeholder="9876543210">
+                        <div class="invalid-feedback">Enter a valid phone number (8 to 15 digits).</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="c_email" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="c_email" name="email" maxlength="120" placeholder="optional">
+                        <div class="invalid-feedback">Enter a valid email address.</div>
+                    </div>
+                </div>
+                <div>
+                    <label for="c_address" class="form-label">Address <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="c_address" name="address" rows="2" maxlength="255" required></textarea>
+                    <div class="invalid-feedback">Address is required.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" data-add-text="Add Customer" data-edit-text="Save Changes">Add Customer</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

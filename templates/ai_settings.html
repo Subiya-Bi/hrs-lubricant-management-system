@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}AI settings{% endblock %}
+{% block heading %}AI settings{% endblock %}
+{% block subheading %}Connect Ask HRS to a real AI so it can answer any question{% endblock %}
+
+{% block content %}
+<div class="alert {{ 'alert-success' if active else 'alert-warning' }} d-flex align-items-center gap-2">
+    <i class="bi {{ 'bi-check-circle-fill' if active else 'bi-info-circle-fill' }}"></i>
+    {% if active %}Ask HRS is using <strong>{{ providers[active] }}</strong>. It can answer any question about the shop and general questions too.
+    {% else %}Ask HRS is using the built-in answers only (common questions). Add a free Gemini key below to make it a full AI chatbot.{% endif %}
+</div>
+
+<div class="row g-3">
+    <div class="col-xl-7">
+        <form method="post" class="panel mb-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="panel-head"><h2><i class="bi bi-stars me-2"></i>Choose the AI</h2></div>
+            <div class="d-flex flex-column gap-2 mb-3">
+                <label class="form-check"><input class="form-check-input" type="radio" name="provider" value="" {{ 'checked' if not settings.provider }}>
+                    <span class="form-check-label"><strong>Built-in only</strong>: common questions, works offline, no key needed.</span></label>
+                {% for code, name in providers.items() %}
+                <label class="form-check"><input class="form-check-input" type="radio" name="provider" value="{{ code }}" {{ 'checked' if settings.provider == code }}>
+                    <span class="form-check-label"><strong>{{ name }}</strong>
+                    {% if code == 'gemini' %}(recommended): free key from Google AI Studio, no card needed.
+                    {% elif code == 'groq' %}: free key from console.groq.com, very fast.
+                    {% else %}: needs a paid Anthropic account.{% endif %}</span></label>
+                {% endfor %}
+            </div>
+
+            {% for code, name in providers.items() %}
+            <div class="border rounded-4 p-3 mb-3">
+                <div class="fw-semibold mb-2" style="color:var(--petrol)">{{ name }}</div>
+                <div class="row g-2">
+                    <div class="col-md-7">
+                        <label for="{{ code }}_key" class="form-label">API key <span class="text-muted fw-normal">({{ states[code] }})</span></label>
+                        <input type="password" class="form-control" id="{{ code }}_key" name="{{ code }}_key" autocomplete="off" placeholder="Paste key; leave empty to keep; type - to remove">
+                    </div>
+                    <div class="col-md-5">
+                        <label for="{{ code }}_model" class="form-label">Model <span class="text-muted fw-normal">(optional)</span></label>
+                        <input type="text" class="form-control" id="{{ code }}_model" name="{{ code }}_model" value="{{ settings[code ~ '_model'] }}" placeholder="{{ default_models[code] }}">
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+            <div class="form-text mb-3">Leave the model empty to use the default. If a model name stops working, the system picks a working one automatically.</div>
+            <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg me-1"></i>Save</button>
+        </form>
+        <form method="post" action="{{ url_for('ai_settings_test') }}" class="panel">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="panel-head"><h2><i class="bi bi-plug me-2"></i>Test the connection</h2></div>
+            <p class="small text-muted">Sends one short message to the chosen AI and shows its reply here.</p>
+            <button class="btn btn-amber" type="submit"><i class="bi bi-play-circle me-1"></i>Test</button>
+        </form>
+    </div>
+
+    <div class="col-xl-5">
+        <div class="panel mb-3">
+            <div class="panel-head"><h2><i class="bi bi-key me-2"></i>Get a free Gemini key (2 minutes)</h2></div>
+            <ol class="small mb-0">
+                <li class="mb-1">Open <strong>aistudio.google.com</strong> and sign in with a Google account.</li>
+                <li class="mb-1">Click <strong>Get API key</strong>, then <strong>Create API key</strong>.</li>
+                <li class="mb-1">Copy the key, paste it in the Google Gemini box here, select <strong>Google Gemini</strong> and press <strong>Save</strong>.</li>
+                <li>Press <strong>Test</strong>. Then ask anything in Ask HRS on the dashboard.</li>
+            </ol>
+        </div>
+        <div class="panel mb-3">
+            <div class="panel-head"><h2><i class="bi bi-shield-check me-2"></i>Good to know</h2></div>
+            <ul class="small mb-0">
+                <li class="mb-1">The AI only <strong>reads</strong> a summary of the shop's data (sales, stock, customers, dues, suppliers, services). It cannot change anything.</li>
+                <li class="mb-1">That summary is sent to the AI company to answer the question. On Google's free tier, the data may be used to improve Google's products, so avoid it for very sensitive data.</li>
+                <li class="mb-1">Free tiers have a daily limit. If it runs out or the internet is down, Ask HRS automatically falls back to the built-in answers.</li>
+                <li>Keys are stored only on this computer (db_settings.json).</li>
+            </ul>
+        </div>
+        <div class="panel">
+            <div class="panel-head"><h2><i class="bi bi-chat-dots me-2"></i>Try asking</h2></div>
+            <ul class="list-clean small">
+                <li>Which oil should I stock more of before the monsoon?</li>
+                <li>Compare this month's sales with last month</li>
+                <li>Which customer hasn't bought anything recently?</li>
+                <li>Which supplier gives me Castrol, and their number?</li>
+                <li>What oil is best for a Honda Activa?</li>
+                <li>Give me 3 ideas to increase sales this week</li>
+                <li>Aaj ka hisaab batao</li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

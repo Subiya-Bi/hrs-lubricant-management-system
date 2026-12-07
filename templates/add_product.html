@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Product' if editing else 'Add Product' }}{% endblock %}
+{% block heading %}{{ 'Edit Product' if editing else 'Add Product' }}{% endblock %}
+{% block subheading %}{{ 'Update product details and stock' if editing else 'Add a new lubricant to the inventory' }}{% endblock %}
+
+{% block content %}
+{# This one page is used for BOTH adding and editing a product. #}
+<div class="panel form-panel">
+    <form method="post" class="needs-validation" novalidate
+          action="{{ url_for('edit_product', product_id=product.product_id) if editing else url_for('add_product') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="product_name" class="form-label">Product name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="product_name" name="product_name" maxlength="120" required
+                       value="{{ product.product_name if product else '' }}" placeholder="e.g. GTX 20W-50 Engine Oil 1L">
+                <div class="invalid-feedback">Product name is required.</div>
+            </div>
+            <div class="col-md-3">
+                <label for="brand" class="form-label">Brand <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="brand" name="brand" maxlength="80" required
+                       value="{{ product.brand if product else '' }}" placeholder="e.g. Castrol">
+                <div class="invalid-feedback">Brand is required.</div>
+            </div>
+            <div class="col-md-3">
+                <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="category" name="category" maxlength="80" required list="categoryList"
+                       value="{{ product.category if product else '' }}" placeholder="e.g. Engine Oil">
+                <datalist id="categoryList">
+                    <option value="Engine Oil"><option value="Bike Engine Oil"><option value="Diesel Engine Oil">
+                    <option value="Gear Oil"><option value="Hydraulic Oil"><option value="Grease">
+                    <option value="Coolant"><option value="Brake Fluid">
+                </datalist>
+                <div class="invalid-feedback">Category is required.</div>
+            </div>
+            <div class="col-md-3">
+                <label for="quantity" class="form-label">Quantity in stock <span class="text-danger">*</span></label>
+                <input type="number" class="form-control" id="quantity" name="quantity" min="0" step="1" required
+                       value="{{ product.quantity if product else '' }}">
+                <div class="invalid-feedback">Enter a whole number, 0 or more.</div>
+            </div>
+            <div class="col-md-3">
+                <label for="low_stock_threshold" class="form-label">Low-stock alert level <span class="text-danger">*</span></label>
+                <input type="number" class="form-control" id="low_stock_threshold" name="low_stock_threshold" min="0" step="1" required
+                       value="{{ product.low_stock_threshold if product else 10 }}">
+                <div class="form-text">Alert shows when stock reaches this number.</div>
+                <div class="invalid-feedback">Enter a whole number, 0 or more.</div>
+            </div>
+            <div class="col-md-3">
+                <label for="purchase_price" class="form-label">Purchase price (&#8377;) <span class="text-danger">*</span></label>
+                <input type="number" class="form-control" id="purchase_price" name="purchase_price" min="0" step="0.01" required
+                       value="{{ product.purchase_price if product else '' }}">
+                <div class="invalid-feedback">Enter the purchase price.</div>
+            </div>
+            <div class="col-md-3">
+                <label for="selling_price" class="form-label">Selling price (&#8377;) <span class="text-danger">*</span></label>
+                <input type="number" class="form-control" id="selling_price" name="selling_price" min="0.01" step="0.01" required
+                       value="{{ product.selling_price if product else '' }}">
+                <div class="invalid-feedback">Enter the selling price.</div>
+            </div>
+            <div class="col-md-6">
+                <label for="supplier_id" class="form-label">Supplier</label>
+                <select class="form-select" id="supplier_id" name="supplier_id">
+                    <option value="">-- Not specified --</option>
+                    {% for s in suppliers %}
+                        <option value="{{ s.supplier_id }}" {{ 'selected' if product and product.supplier_id == s.supplier_id }}>{{ s.supplier_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check-lg me-1"></i>{{ 'Save Changes' if editing else 'Add Product' }}</button>
+            <a href="{{ url_for('inventory') }}" class="btn btn-light px-4">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
